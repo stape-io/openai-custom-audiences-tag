@@ -234,35 +234,9 @@ function generateRequestOptions(data) {
     headers: {
       Authorization: 'Bearer ' + makeString(data.apiKey).trim(),
       'Content-Type': 'application/json',
-      // Must be unique per operation. OpenAI may return the original operation for a reused key.
       'Idempotency-Key': generateUUID()
     }
   };
-}
-
-function logCreateAudienceResult(requestBody, result, isSuccess) {
-  const dataToLog = {
-    Name: 'OpenAICustomAudiences',
-    Type: 'Message',
-    EventName: 'create',
-    AudienceName: requestBody.name
-  };
-
-  if (isSuccess) {
-    const responseBody = (getType(result.body) === 'string' && JSON.parse(result.body)) || {};
-    dataToLog.Message =
-      '✅ Custom Audience created. Wait until its status is "ready" before adding members.';
-    dataToLog.AudienceId = responseBody.id;
-    dataToLog.AudienceStatus = responseBody.status;
-  } else {
-    dataToLog.Message = '🛑 [ERROR] Custom Audience was not created.';
-    dataToLog.Reason =
-      result && result.statusCode
-        ? 'Status code: ' + result.statusCode + '. Response body: ' + result.body
-        : JSON.stringify(result);
-  }
-
-  log(dataToLog);
 }
 
 function sendRequests(data, requestUrls, requestBody) {
@@ -272,11 +246,9 @@ function sendRequests(data, requestUrls, requestBody) {
     return sendHttpRequest(requestUrl, generateRequestOptions(data), requestBodyString)
       .then((result) => {
         const isSuccess = result.statusCode >= 200 && result.statusCode < 300;
-        if (isCreateAction) logCreateAudienceResult(requestBody, result, isSuccess);
         return isSuccess;
       })
       .catch((result) => {
-        if (isCreateAction) logCreateAudienceResult(requestBody, result, false);
         return false;
       });
   });
@@ -320,14 +292,12 @@ function itemizeInput(input) {
 }
 
 function normalizeEmail(email) {
-  // OpenAI keeps dots and plus tags. It only trims and lowercases the email address.
   const normalizedEmail = email.toLowerCase();
   if (normalizedEmail.split('@').length !== 2) return;
   return normalizedEmail;
 }
 
 function normalizePhoneNumber(phoneNumber) {
-  // E.164 format: '+' followed by the country code and the subscriber number.
   let normalizedPhoneNumber = phoneNumber;
   [' ', '-', '(', ')', '.'].forEach((character) => {
     normalizedPhoneNumber = normalizedPhoneNumber.split(character).join('');
@@ -338,7 +308,6 @@ function normalizePhoneNumber(phoneNumber) {
 }
 
 function normalizeGaid(gaid) {
-  // GAID must be sent raw (not hashed), lowercased, with dashes, and must not be the zeroed out ID.
   const normalizedGaid = gaid.toLowerCase();
   const gaidRegex = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
   if (normalizedGaid.match(gaidRegex) === null) return;
