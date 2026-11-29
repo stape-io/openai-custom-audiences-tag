@@ -1,5 +1,5 @@
 homepage: 'https://stape.io/'
 documentation: 'https://github.com/stape-io/openai-custom-audiences-tag'
 versions:
-  - sha: <FIRST-COMMIT-SHA>
+  - sha: 76ab814667d78e932be1234300e7c0dbd4020f02
     changeNotes: Initial release.
