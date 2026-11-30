@@ -1,18 +1,17 @@
 # OpenAI Ads Custom Audiences Tag for Google Tag Manager Server-Side
 
-The **OpenAI Ads Custom Audiences Tag** for Google Tag Manager Server-Side lets you manage [OpenAI (ChatGPT) Ads Custom Audiences](https://developers.openai.com/ads/custom-audiences) from your server container. Because the OpenAI Ads API accepts people one at a time, the tag can fire on events and build an audience incrementally.
+The **OpenAI Ads Custom Audiences Tag** for Google Tag Manager Server-Side lets you manage [OpenAI (ChatGPT) Ads Custom Audiences](https://developers.openai.com/ads/custom-audiences) from your server container. The tag fires on events and adds or removes the user who triggered them, so an audience is built incrementally.
 
-This tag supports three actions:
+This tag supports two actions:
 
 - **Add to Audience**: adds a user to one or more Custom Audiences (e.g. on a `purchase` or `generate_lead` event).
 - **Remove from Audience**: removes a user from one or more Custom Audiences (e.g. on an `unsubscribe` event).
-- **Create Empty Audience**: creates a new Custom Audience with no members, without uploading a placeholder file.
 
 ## How to use the OpenAI Ads Custom Audiences Tag
 
 1. Import the template into your server container: go to **Templates**, click **New** under **Tag Templates**, open the three-dot menu, select **Import** and choose the `template.tpl` file.
-2. Create an **Advertiser API key** in the **Settings** tab of [OpenAI Ads Manager](https://ads.openai.com). This is **not** the key used by the [OpenAI Ads Conversions API tag](https://github.com/stape-io/openai-capi-tag). Each key can only access the Custom Audiences of its own ad account.
-3. If you don't have a Custom Audience yet, create one in OpenAI Ads Manager or with the **Create Empty Audience** action (see [Creating an empty audience](#creating-an-empty-audience)).
+2. Create an **Advertiser API key** in [OpenAI Ads Manager](https://ads.openai.com/settings): go to **Settings > General > API Keys** and click **Create New Key**. This is **not** the conversion key used by the [OpenAI Ads Conversions API tag](https://github.com/stape-io/openai-capi-tag). Each key can only access the Custom Audiences of its own ad account.
+3. If you don't have a Custom Audience yet, create one and get its ID (see [Creating an Audience](#creating-an-audience) and [Getting the Audience ID](#getting-the-audience-id)).
 4. Create a tag, select the **Action** (`Add to Audience` or `Remove from Audience`) and add the **Audience ID(s)**.
 5. Configure the **Audience Members** section. By default, the tag reads the user's email address and phone number from the Event Data and hashes them with SHA-256 before sending.
 6. Add a trigger for the events that should add or remove the user (e.g. `purchase`, `generate_lead` or `unsubscribe`).
@@ -23,16 +22,12 @@ This tag supports three actions:
 
 | Parameter                   | Description                                                                                                                                                                          |
 | :-------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Action**                  | `Add to Audience`, `Remove from Audience` or `Create Empty Audience`.                                                                                                                |
+| **Action**                  | `Add to Audience` or `Remove from Audience`.                                                                                                                                         |
 | **Advertiser API Key**      | The OpenAI Ads Advertiser API key. It is sent as a Bearer token.                                                                                                                     |
-| **Destination Audiences**   | (`Add`/`Remove` only) A list of Custom Audience IDs (e.g. `caud_123`). The tag sends one request per audience. All audiences must belong to the ad account of the API key.           |
-| **Audience Name**           | (`Create` only) The name of the new audience. It must have at least 3 characters.                                                                                                    |
-| **Audience Description**    | (`Create` only) An optional description of the new audience.                                                                                                                         |
+| **Destination Audiences**   | A list of Custom Audience IDs (e.g. `caud_123`). The tag sends one request per audience. All audiences must belong to the ad account of the API key.                                 |
 | **Use Optimistic Scenario** | If `true`, the tag calls `gtmOnSuccess()` without waiting for the API response. This speeds up the container's response time, but the tag reports success even when a request fails. |
 
 ### Audience Members
-
-These settings apply to the `Add to Audience` and `Remove from Audience` actions only.
 
 - **User Mode**:
   - **Single User**: sends the identifiers of one user, typically the user who triggered the event.
@@ -80,8 +75,8 @@ The tag supports every identifier type accepted by the OpenAI Ads API:
 
 Normalization applied by the tag, following the [OpenAI guidelines](https://developers.openai.com/ads/custom-audiences):
 
-- **Email address**: trimmed and lowercased. Dots and plus tags are kept. Values without exactly one `@` are dropped.
-- **Phone number**: spaces, dashes, parentheses and periods are removed, and a leading `+` is added if missing. The number must include the country code, otherwise it won't match. Values with characters other than digits are dropped.
+- **Email address**: trimmed and lowercased. Dots and plus tags are kept. Values without exactly one `@`, with an empty part before or after the `@`, or with spaces inside the address are dropped.
+- **Phone number**: spaces, dashes, parentheses and periods are removed, and a leading `+` is added if missing. The number must include the country code, otherwise it won't match. Values with characters other than digits, or with fewer than 8 or more than 15 digits, are dropped.
 - **GAID**: trimmed and lowercased, with dashes kept. Invalid and zeroed-out (`00000000-0000-0000-0000-000000000000`) GAIDs are dropped.
 - **Hashed values**: 64-character hex strings are detected and sent as is, lowercased. If you hash identifiers yourself, normalize them as above first.
 - Duplicated identifiers are sent only once.
@@ -90,19 +85,65 @@ Normalization applied by the tag, following the [OpenAI guidelines](https://deve
 
 If no valid identifier is found, the tag doesn't send the request and fails.
 
-## Creating an Empty Audience
+## Creating an Audience
 
-The **Create Empty Audience** action calls `POST /custom_audiences` with only a name and an optional description, so no placeholder file is uploaded. You can then add members incrementally with the **Add to Audience** action.
+The tag doesn't create audiences. Create the audience once, before you set up the tag, in OpenAI Ads Manager or with the OpenAI Ads API.
 
-<details>
-  <summary>Click to expand</summary>
+### In OpenAI Ads Manager
 
-> - A new audience is created **every time the tag fires**. Fire it only once (e.g. with a trigger for a single test event in Preview mode), then pause or remove the tag.
-> - The tag doesn't log the ID of the created audience (e.g. `caud_123`). Find it in OpenAI Ads Manager, or in the response body of the outgoing `POST /v1/custom_audiences` request in the **Request** tab of Preview mode.
-> - Wait until the audience status is `ready` before adding members to it or using it.
-> - An audience needs at least 25,000 matched users to be used for inclusion targeting. There is no minimum size for exclusion.
+1. In [OpenAI Ads Manager](https://ads.openai.com), go to **Tools > Audiences** and click **Create audience**.
+2. Enter the **Audience name** and, optionally, a **Description**.
+3. Leave **Audience file** empty to create an audience with no members. The tag adds members as events come in. You can also upload a CSV or TXT file to start with an existing list.
+4. Click **Create audience**.
 
-</details>
+Ads Manager doesn't show the audience ID. Get it with the API, as described in [Getting the Audience ID](#getting-the-audience-id).
+
+### With the OpenAI Ads API
+
+Run this command once, with your Advertiser API key. The `description` field is optional.
+
+```bash
+curl https://api.ads.openai.com/v1/custom_audiences \
+  -H "Authorization: Bearer $OPENAI_ADS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Recent purchasers", "description": "Exclude recent purchasers from acquisition campaigns"}'
+```
+
+The response contains the audience ID in the `id` field:
+
+```json
+{
+  "id": "caud_6b0d8a7588e881989b9ac7cc7323ac2b",
+  "name": "Recent purchasers",
+  "status": "rockset_ingest_pending"
+}
+```
+
+Each call creates a new audience, so run it only once per audience.
+
+## Getting the Audience ID
+
+OpenAI Ads Manager lists audiences by name but doesn't show their IDs. To get the ID of an existing audience, list your audiences with the API and find the `id` of the audience by its `name`:
+
+```bash
+curl https://api.ads.openai.com/v1/custom_audiences \
+  -H "Authorization: Bearer $OPENAI_ADS_API_KEY"
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "caud_6b0d8a7588e881989b9ac7cc7323ac2b",
+      "name": "Recent purchasers",
+      "status": "ready"
+    }
+  ]
+}
+```
+
+Before you add members, wait until the audience status is **Ready** in **Tools > Audiences** (`ready` in the API). An empty audience is usually ready within a minute. Until then, the OpenAI Ads API rejects Add and Remove requests with a `503` error and the tag fails. An audience needs at least 25,000 matched users to be used for inclusion targeting and bid adjustments. Smaller audiences, including empty ones, can be used for exclusion.
 
 ## Limitations
 

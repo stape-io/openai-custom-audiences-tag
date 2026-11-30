@@ -23,11 +23,8 @@ if (shouldExitEarly(data, eventData)) {
   return data.gtmOnSuccess();
 }
 
-const isCreateAction = data.audienceAction === 'create';
-const requestBody = isCreateAction
-  ? getCreateAudienceRequestBody(data)
-  : getAudienceMembersRequestBody(data, eventData);
-const audienceIds = isCreateAction ? [] : getAudienceIds(data);
+const requestBody = getAudienceMembersRequestBody(data, eventData);
+const audienceIds = getAudienceIds(data);
 
 const invalidFields = validateRequestData(data, audienceIds, requestBody);
 if (invalidFields) {
@@ -51,18 +48,6 @@ if (useOptimisticScenario) {
 /*==============================================================================
   Vendor related functions
 ==============================================================================*/
-
-function getCreateAudienceRequestBody(data) {
-  const requestBody = {
-    name: isValidValue(data.audienceName) ? makeString(data.audienceName).trim() : ''
-  };
-
-  if (isValidValue(data.audienceDescription)) {
-    requestBody.description = makeString(data.audienceDescription);
-  }
-
-  return requestBody;
-}
 
 function getAudienceIds(data) {
   const audienceIds = [];
@@ -198,11 +183,6 @@ function validateRequestData(data, audienceIds, requestBody) {
     return 'Advertiser API Key is required.';
   }
 
-  if (data.audienceAction === 'create') {
-    if (requestBody.name.length < 3) return 'Audience Name must contain at least 3 characters.';
-    return;
-  }
-
   if (audienceIds.length === 0) return 'At least 1 Audience ID must be specified.';
 
   const identifiersLength = requestBody.identifiers.length;
@@ -221,8 +201,6 @@ function validateRequestData(data, audienceIds, requestBody) {
 }
 
 function generateRequestUrls(data, audienceIds) {
-  if (data.audienceAction === 'create') return [API_BASE_URL + '/custom_audiences'];
-
   return audienceIds.map((audienceId) => {
     return API_BASE_URL + '/custom_audiences/' + enc(audienceId) + '/' + data.audienceAction;
   });
@@ -293,7 +271,9 @@ function itemizeInput(input) {
 
 function normalizeEmail(email) {
   const normalizedEmail = email.toLowerCase();
-  if (normalizedEmail.split('@').length !== 2) return;
+  const emailParts = normalizedEmail.split('@');
+  if (emailParts.length !== 2 || !emailParts[0] || !emailParts[1]) return;
+  if (normalizedEmail.match('\\s') !== null) return;
   return normalizedEmail;
 }
 
@@ -303,7 +283,8 @@ function normalizePhoneNumber(phoneNumber) {
     normalizedPhoneNumber = normalizedPhoneNumber.split(character).join('');
   });
   if (normalizedPhoneNumber.charAt(0) !== '+') normalizedPhoneNumber = '+' + normalizedPhoneNumber;
-  if (normalizedPhoneNumber.match('^\\+[0-9]+$') === null) return;
+  // The OpenAI Ads API rejects the whole request if a phone number has fewer than 8 or more than 15 digits.
+  if (normalizedPhoneNumber.match('^\\+[0-9]{8,15}$') === null) return;
   return normalizedPhoneNumber;
 }
 
